@@ -1,0 +1,9 @@
+﻿venv/
+__pycache__/
+*.py[cod]
+.env
+instance/
+uploads/
+.pytest_cache/
+buglens_backup_*/
+app_backup_before_login.py

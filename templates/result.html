@@ -1,0 +1,174 @@
+ {% extends "base.html" %}
+{% block content %}
+{% macro issue_list(data, language, label) %}
+    {% if not data or not data.supported %}
+        <div class="result-empty">{{ label }} is not available for {{ language }} yet.</div>
+    {% elif data.skipped %}
+        <div class="result-empty">Skipped. Fix syntax errors first, then analyze again.</div>
+    {% elif data.issues %}
+        {% for i in data.issues %}
+            {% set s = (i.severity or 'high')|lower %}
+            <div class="issue-card severity-{{ s }}">
+                <div class="issue-meta">
+                    <span>LINE {{ i.line }}</span>
+                    <span class="severity-label">{{ s }}</span>
+                </div>
+                <p>{{ i.message }}</p>
+            </div>
+        {% endfor %}
+    {% else %}
+        <div class="result-success">No issues found.</div>
+    {% endif %}
+{% endmacro %}
+
+{% set syntax = results.get("syntax", {}) %}
+{% set logic = results.get("logic", {}) %}
+{% set security = results.get("security", {}) %}
+{% set performance = results.get("performance", {}) %}
+{% set fixes = results.get("fixes", {}) %}
+
+<div class="result-page">
+
+    <div class="result-topbar">
+        <a href="{{ url_for('home') }}" class="back-link">← Back to dashboard</a>
+        <span class="result-language">{{ analysis.language|upper }}</span>
+    </div>
+
+    <section class="result-heading">
+        <div>
+            <p class="eyebrow">ANALYSIS REPORT</p>
+            <h1>{{ record.original_name }}</h1>
+            <p class="muted">Review detected issues and suggested improvements.</p>
+        </div>
+
+        <div class="result-actions">
+            <a class="btn-secondary" href="{{ url_for('analyze', upload_id=record.id) }}">↻ Re-analyze</a>
+            <a class="btn-primary" href="{{ url_for('report', upload_id=record.id) }}">↓ Download PDF</a>
+        </div>
+    </section>
+
+    <section class="result-stats">
+        <div class="result-stat">
+            <span>Syntax issues</span>
+            <strong>{{ syntax.issues|length if syntax.supported and syntax.issues else 0 }}</strong>
+        </div>
+        <div class="result-stat">
+            <span>Logic issues</span>
+            <strong>{{ logic.issues|length if logic.supported and logic.issues else 0 }}</strong>
+        </div>
+        <div class="result-stat">
+            <span>Security issues</span>
+            <strong>{{ security.issues|length if security.supported and security.issues else 0 }}</strong>
+        </div>
+        <div class="result-stat">
+            <span>Performance issues</span>
+            <strong>{{ performance.issues|length if performance.supported and performance.issues else 0 }}</strong>
+        </div>
+    </section>
+
+    <section class="result-section">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">01 / VALIDATION</p>
+                <h2>Syntax analysis</h2>
+            </div>
+        </div>
+
+        {% if not syntax.supported %}
+            <div class="result-empty">Syntax checking is not available for {{ analysis.language }}.</div>
+        {% elif syntax.issues %}
+            {% for i in syntax.issues %}
+                <div class="issue-card severity-high">
+                    <div class="issue-meta">
+                        <span>LINE {{ i.line }}{% if i.column %} · COLUMN {{ i.column }}{% endif %}</span>
+                        <span class="severity-label">ERROR</span>
+                    </div>
+                    <p>{{ i.message }}</p>
+                    {% if i.text %}<pre class="code-snippet">{{ i.text }}</pre>{% endif %}
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="result-success">✓ No syntax errors found.</div>
+        {% endif %}
+    </section>
+
+    <section class="result-section">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">02 / CORRECTNESS</p>
+                <h2>Logical analysis</h2>
+            </div>
+        </div>
+        {{ issue_list(logic, analysis.language, "Logical checks") }}
+    </section>
+
+    <section class="result-section">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">03 / PROTECTION</p>
+                <h2>Security analysis</h2>
+            </div>
+        </div>
+        {{ issue_list(security, analysis.language, "Security analysis") }}
+    </section>
+
+    <section class="result-section">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">04 / EFFICIENCY</p>
+                <h2>Performance analysis</h2>
+            </div>
+        </div>
+        {{ issue_list(performance, analysis.language, "Performance analysis") }}
+    </section>
+
+    <section class="result-section">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">05 / RECOMMENDATIONS</p>
+                <h2>Suggested fixes</h2>
+            </div>
+        </div>
+
+        {% if fixes.rule_based %}
+            {% for f in fixes.rule_based %}
+                <div class="fix-card">
+                    <div class="fix-meta">LINE {{ f.line }} · {{ f.module }}</div>
+                    <h3>{{ f.problem }}</h3>
+                    <p><strong>Suggested fix:</strong> {{ f.fix }}</p>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="result-empty">No rule-based fixes were generated.</div>
+        {% endif %}
+    </section>
+
+    <section class="result-section">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">06 / AI ASSISTANCE</p>
+                <h2>AI review</h2>
+            </div>
+        </div>
+
+      {% if fixes and fixes.ai_review %}
+    <div class="ai-review">{{ fixes.ai_review | render_markdown | safe }}</div>
+{% elif not fixes %}
+    <div class="result-empty">
+        AI review is not available for this analysis.
+    </div>
+{% else %}
+    <div class="result-empty">
+        Local AI review unavailable: {{ fixes.ai_status }}
+        <br>
+        Make sure Ollama is running on your computer.
+    </div>
+{% endif %}
+    </section>
+
+    <div class="result-footer">
+        <a href="{{ url_for('home') }}" class="btn-secondary">← Return to dashboard</a>
+    </div>
+
+</div>
+{% endblock %}
